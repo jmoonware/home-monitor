@@ -5,7 +5,7 @@ Description=Autologging service
 Type=simple
 User=autologger
 Group=autologger
-ExecStart=/home/autologger/run_autologger.sh
+ExecStart=/home/autologger/home-monitor/run_autologger.sh
 
 [Install]
 WantedBy=multi-user.target
