@@ -1,0 +1,14 @@
+[project]
+name = "home-monitor"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anemometer",
+    "datalogger",
+]
+
+[tool.uv.sources]
+datalogger = { git = "https://github.com/jmoonware/DataLogger" }
+anemometer = { git = "https://github.com/jmoonware/anemometer" }
