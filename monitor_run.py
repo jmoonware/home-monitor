@@ -3,20 +3,23 @@ from commandwork.worker import *
 from commandwork.controller import *
 from commandwork.cwlogger import *
 from datalogger.datawriter import DataWriter
-# import Adafruit_DHT as dht
+from adafruit_dht import DHT22
+import board
 import time
 import os
 import data_url # contains private url for remote data logging
-from anemometer.picodevice import *
+from anemometer.picodevice import PicoDevice as AnemometerDevice
+from wifiswitch.picodevice import WifiSwitchDevice
 
 StartDataLogging(level=logging.DEBUG,log_file='hm_log.txt')
 url=data_url.url
 
-thePicoAnemometer = PicoDevice() 
+thePicoAnemometer = AnemometerDevice()
+theWifiSwitch = WifiSwitchDevice()
 
 class LogWindValues(Worker):
 	def Execute(self):
-		ret = self.device.ReadWindValues() 
+		ret = self.device.ReadWindValues()
 		vmph = -1
 		angle = -1
 		if ret and 'wind_v_mph' in ret:
@@ -29,6 +32,22 @@ class LogWindValues(Worker):
 			self.data_logger.LogData('wind_angle',angle)
 
 thp_keys = ['bme_T_C','bme_H_perc','bme_P_inHg']
+switch_thp_location = 'indoor'
+switch_state_keys=['switch1_state','switch2_state'] #
+
+class LogSwitchValues(Worker):
+	def Execute(self):
+		retA = self.device.ReadTHPA()
+		retB = self.device.ReadTHPB()
+		for tag,ret in zip(['A','B'],[retA,retB]):
+			for key in thp_keys:
+				if ret and key in ret:
+					self.data_logger.LogData(key.replace('bme',switch_thp_location+tag),ret[key])
+		retState = self.device.ReadSwitchState()
+		for key in switch_state_keys:
+			if retState and key in retState:
+				self.data_logger.LogData(key,retState[key])
+
 thp_location = 'garage'
 
 class LogTHPValues(Worker):
@@ -38,13 +57,25 @@ class LogTHPValues(Worker):
 			if ret and key in ret:
 				self.data_logger.LogData(key.replace('bme',thp_location),ret[key])
 
+# on GPIO 4 (header pin 7)
+theDHT22 = DHT22(board.D4)
+
+class LogDHTValues(Worker):
+	def Execute(self):
+        # read twice; sometimes get bad value first time
+		T=theDHT22.temperature
+		T=theDHT22.temperature
+		if T!=None:
+			self.data_logger.LogData("basement_T",T)
+		H=theDHT22.humidity
+		H=theDHT22.humidity
+		if H!=None:
+			self.data_logger.LogData("basement_H",H)
+
 class LogGPUTemperature(Worker):
 	def Init(self):
-		self.blocking=False
-		self.loop_count=-1
-		self.loop_interval=60
 		# make sure process is member of video group or this will fail
-		self.vccmd='/opt/vc/bin/vcgencmd measure_temp'
+		self.vccmd='/usr/bin/vcgencmd measure_temp'
 	def Execute(self):
 		# this logs the GPU temperature
 		T=-999
@@ -56,20 +87,22 @@ class LogGPUTemperature(Worker):
 				tstr=toks[1].split('\'')[0]
 				T=float(tstr)
 		self.logger.debug("GPU Temp=\t{0:.1f} C\t{1:.1f} F".format(T,9*T/5+32))
-		self.data_logger.LogData("GPU_T",T)
+		self.data_logger.LogData("HB_GPU_T",T)
 
 # happy-case test
 def logSomeData():
 	dw=DataWriter(settings={'data_root':'data_hl','data_url':url})
 	tc1=LogWindValues(settings={'blocking':False,'loop_count':-1,'loop_interval':2,'data_logger':dw,'device':thePicoAnemometer})
 	tc2=LogTHPValues(settings={'blocking':False,'loop_count':-1,'loop_interval':60,'data_logger':dw,'device':thePicoAnemometer})
+	tc3=LogDHTValues(settings={'blocking':False,'loop_count':-1,'loop_interval':60,'data_logger':dw})
 
-#	tc3=LogGPUTemperature(settings={'blocking':False,'loop_count':-1,'loop_interval':60,'data_logger':dl})
+	tc4=LogGPUTemperature(settings={'blocking':False,'loop_count':-1,'loop_interval':60,'data_logger':dw})
+	tc5=LogSwitchValues(settings={'blocking':False,'loop_count':-1,'loop_interval':60,'data_logger':dw,'device':theWifiSwitch})
 	ctrl=Controller()
 	# Need to set after constructor finishes!
 	ctrl.max_exception_count=-1
 	ctrl.Run()
-	ctrl.RunRecipe([dw,tc1,tc2]) # ,tc3])
+	ctrl.RunRecipe([dw,tc1,tc2,tc3,tc4,tc5]) 
 	while ctrl.Status()==True:
 		time.sleep(1)
 

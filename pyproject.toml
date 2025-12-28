@@ -5,10 +5,15 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "adafruit-circuitpython-dht>=4.0.10",
     "anemometer",
     "datalogger",
+    "lgpio>=0.2.2.0",
+    "rpi-gpio>=0.7.1",
+    "wifi-switch",
 ]
 
 [tool.uv.sources]
 datalogger = { git = "https://github.com/jmoonware/DataLogger" }
 anemometer = { git = "https://github.com/jmoonware/anemometer" }
+wifi-switch = { git = "https://github.com/jmoonware/wifi-switch" }
