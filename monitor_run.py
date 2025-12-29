@@ -62,15 +62,20 @@ theDHT22 = DHT22(board.D4)
 
 class LogDHTValues(Worker):
 	def Execute(self):
-        # read twice; sometimes get bad value first time
-		T=theDHT22.temperature
-		T=theDHT22.temperature
-		if T!=None:
-			self.data_logger.LogData("basement_T",T)
-		H=theDHT22.humidity
-		H=theDHT22.humidity
-		if H!=None:
-			self.data_logger.LogData("basement_H",H)
+		try:
+	        # read twice; sometimes get bad value first time
+			T=theDHT22.temperature
+			time.sleep(0.1)
+			T=theDHT22.temperature
+			if T!=None:
+				self.data_logger.LogData("basement_T",T)
+			H=theDHT22.humidity
+			time.sleep(0.1)
+			H=theDHT22.humidity
+			if H!=None:
+				self.data_logger.LogData("basement_H",H)
+		except RuntimeError as rte:
+			logging.getLogger(__name__).error("LogDHTValues: {0}".format(rte))
 
 class LogGPUTemperature(Worker):
 	def Init(self):
